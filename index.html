@@ -206,13 +206,108 @@ input {
   </div>
 </div>
 
-<script>
+<script type="module">
 
-let foods = JSON.parse(localStorage.getItem("foods") || "[]");
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
 
-function save() {
-  localStorage.setItem("foods", JSON.stringify(foods));
-}
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  onSnapshot,
+  updateDoc,
+  deleteDoc,
+  doc
+} from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBOtCVVbyYYBexXCW57QwUYDKFEiyBXXe4",
+  authDomain: "retort-stock.firebaseapp.com",
+  projectId: "retort-stock",
+  storageBucket: "retort-stock.firebasestorage.app",
+  messagingSenderId: "1077814515784",
+  appId: "1:1077814515784:web:10fe0923544292cbe3a07d",
+  measurementId: "G-17RKFQXN7M"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const foodsRef = collection(db, "foods");
+
+let foods = [];
+
+onSnapshot(foodsRef, (snapshot) => {
+  foods = snapshot.docs.map((document) => ({
+    id: document.id,
+    ...document.data()
+  }));
+
+  render();
+});
+
+window.addFood = async function() {
+
+  const name = document.getElementById("name").value.trim();
+  const count = Number(document.getElementById("count").value);
+  const expiry = document.getElementById("expiry").value;
+
+  if (!name) {
+    alert("商品名を入力してください");
+    return;
+  }
+
+  if (!count || count < 1) {
+    alert("個数を入力してください");
+    return;
+  }
+
+  await addDoc(foodsRef, {
+    name,
+    count,
+    expiry
+  });
+
+  document.getElementById("name").value = "";
+  document.getElementById("count").value = 1;
+  document.getElementById("expiry").value = "";
+
+  closeModal();
+};
+
+window.changeCount = async function(index, amount) {
+
+  const food = foods[index];
+  const newCount = food.count + amount;
+
+  if (newCount <= 0) {
+    await deleteDoc(doc(db, "foods", food.id));
+    return;
+  }
+
+  await updateDoc(
+    doc(db, "foods", food.id),
+    { count: newCount }
+  );
+};
+
+window.deleteFood = async function(index) {
+
+  if (!confirm("この食品を削除しますか？")) {
+    return;
+  }
+
+  const food = foods[index];
+
+  await deleteDoc(doc(db, "foods", food.id));
+};
+
+window.openModal = function() {
+  document.getElementById("modal").style.display = "flex";
+};
+
+window.closeModal = function() {
+  document.getElementById("modal").style.display = "none";
+};
 
 function render() {
 
@@ -237,8 +332,9 @@ function render() {
       const today = new Date();
       const expiry = new Date(food.expiry);
 
-      const diff =
-        Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+      const diff = Math.ceil(
+        (expiry - today) / (1000 * 60 * 60 * 24)
+      );
 
       if (diff < 0) {
         expiryText =
@@ -281,75 +377,11 @@ function render() {
   total.textContent = totalCount;
 }
 
-function changeCount(index, amount) {
-
-  foods[index].count += amount;
-
-  if (foods[index].count <= 0) {
-    foods.splice(index, 1);
-  }
-
-  save();
-  render();
-}
-
-function deleteFood(index) {
-
-  if (confirm("この食品を削除しますか？")) {
-    foods.splice(index, 1);
-    save();
-    render();
-  }
-}
-
-function openModal() {
-  document.getElementById("modal").style.display = "flex";
-}
-
-function closeModal() {
-  document.getElementById("modal").style.display = "none";
-}
-
-function addFood() {
-
-  const name = document.getElementById("name").value.trim();
-  const count = Number(document.getElementById("count").value);
-  const expiry = document.getElementById("expiry").value;
-
-  if (!name) {
-    alert("商品名を入力してください");
-    return;
-  }
-
-  if (!count || count < 1) {
-    alert("個数を入力してください");
-    return;
-  }
-
-  foods.push({
-    name,
-    count,
-    expiry
-  });
-
-  save();
-  render();
-
-  document.getElementById("name").value = "";
-  document.getElementById("count").value = 1;
-  document.getElementById("expiry").value = "";
-
-  closeModal();
-}
-
 function escapeHtml(text) {
-
   const div = document.createElement("div");
   div.textContent = text;
   return div.innerHTML;
 }
-
-render();
 
 </script>
 
