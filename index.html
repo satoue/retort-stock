@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#FFF7ED">
+<title>れとると在庫</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  background: #FFF7ED;
+  color: #333;
+}
+
+header {
+  padding: 24px 20px 16px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.subtitle {
+  color: #888;
+  margin-top: 5px;
+}
+
+.container {
+  padding: 0 16px 100px;
+}
+
+.summary {
+  background: #FFEDD5;
+  border-radius: 18px;
+  padding: 18px;
+  margin-bottom: 16px;
+}
+
+.summary strong {
+  font-size: 30px;
+}
+
+.card {
+  background: white;
+  border-radius: 18px;
+  padding: 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.05);
+}
+
+.food-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.food-name {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.count {
+  font-size: 22px;
+  font-weight: bold;
+  color: #EA580C;
+}
+
+.expiry {
+  margin-top: 8px;
+  color: #777;
+  font-size: 14px;
+}
+
+.warning {
+  color: #DC2626;
+  font-weight: bold;
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+button {
+  border: none;
+  border-radius: 12px;
+  padding: 11px 16px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.minus {
+  background: #F3F4F6;
+}
+
+.plus {
+  background: #FFEDD5;
+  color: #C2410C;
+}
+
+.delete {
+  background: #FEE2E2;
+  color: #DC2626;
+  margin-left: auto;
+}
+
+.add-button {
+  position: fixed;
+  bottom: 20px;
+  left: 16px;
+  right: 16px;
+  background: #F97316;
+  color: white;
+  font-size: 17px;
+  padding: 16px;
+  box-shadow: 0 5px 20px rgba(249,115,22,.3);
+}
+
+.modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.4);
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.modal-content {
+  background: white;
+  width: 100%;
+  max-width: 500px;
+  border-radius: 24px 24px 0 0;
+  padding: 24px;
+}
+
+input {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  font-size: 16px;
+  margin: 7px 0 15px;
+}
+
+.save {
+  width: 100%;
+  background: #F97316;
+  color: white;
+}
+
+.cancel {
+  width: 100%;
+  margin-top: 8px;
+  background: #F3F4F6;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🍱 れとると在庫</h1>
+  <div class="subtitle">家族のレトルトをかんたん管理</div>
+</header>
+
+<div class="container">
+
+  <div class="summary">
+    <div>現在の在庫</div>
+    <strong id="total">0</strong> 個
+  </div>
+
+  <div id="foodList"></div>
+
+</div>
+
+<button class="add-button" onclick="openModal()">＋ 食品を追加</button>
+
+<div class="modal" id="modal">
+  <div class="modal-content">
+
+    <h2>食品を追加</h2>
+
+    <label>商品名</label>
+    <input id="name" placeholder="例：アンパンマンカレー">
+
+    <label>個数</label>
+    <input id="count" type="number" min="1" value="1">
+
+    <label>賞味期限</label>
+    <input id="expiry" type="date">
+
+    <button class="save" onclick="addFood()">登録する</button>
+    <button class="cancel" onclick="closeModal()">キャンセル</button>
+
+  </div>
+</div>
+
+<script>
+
+let foods = JSON.parse(localStorage.getItem("foods") || "[]");
+
+function save() {
+  localStorage.setItem("foods", JSON.stringify(foods));
+}
+
+function render() {
+
+  const list = document.getElementById("foodList");
+  const total = document.getElementById("total");
+
+  list.innerHTML = "";
+
+  let totalCount = 0;
+
+  foods.forEach((food, index) => {
+
+    totalCount += Number(food.count);
+
+    const card = document.createElement("div");
+    card.className = "card";
+
+    let expiryText = "";
+
+    if (food.expiry) {
+
+      const today = new Date();
+      const expiry = new Date(food.expiry);
+
+      const diff =
+        Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+
+      if (diff < 0) {
+        expiryText =
+          `<div class="expiry warning">⚠️ 賞味期限切れ</div>`;
+      } else if (diff <= 30) {
+        expiryText =
+          `<div class="expiry warning">⚠️ 賞味期限まであと${diff}日</div>`;
+      } else {
+        expiryText =
+          `<div class="expiry">賞味期限：${food.expiry}</div>`;
+      }
+    }
+
+    card.innerHTML = `
+      <div class="food-header">
+        <div class="food-name">${escapeHtml(food.name)}</div>
+        <div class="count">${food.count}個</div>
+      </div>
+
+      ${expiryText}
+
+      <div class="buttons">
+        <button class="minus" onclick="changeCount(${index}, -1)">
+          − 食べた
+        </button>
+
+        <button class="plus" onclick="changeCount(${index}, 1)">
+          ＋ 追加
+        </button>
+
+        <button class="delete" onclick="deleteFood(${index})">
+          削除
+        </button>
+      </div>
+    `;
+
+    list.appendChild(card);
+  });
+
+  total.textContent = totalCount;
+}
+
+function changeCount(index, amount) {
+
+  foods[index].count += amount;
+
+  if (foods[index].count <= 0) {
+    foods.splice(index, 1);
+  }
+
+  save();
+  render();
+}
+
+function deleteFood(index) {
+
+  if (confirm("この食品を削除しますか？")) {
+    foods.splice(index, 1);
+    save();
+    render();
+  }
+}
+
+function openModal() {
+  document.getElementById("modal").style.display = "flex";
+}
+
+function closeModal() {
+  document.getElementById("modal").style.display = "none";
+}
+
+function addFood() {
+
+  const name = document.getElementById("name").value.trim();
+  const count = Number(document.getElementById("count").value);
+  const expiry = document.getElementById("expiry").value;
+
+  if (!name) {
+    alert("商品名を入力してください");
+    return;
+  }
+
+  if (!count || count < 1) {
+    alert("個数を入力してください");
+    return;
+  }
+
+  foods.push({
+    name,
+    count,
+    expiry
+  });
+
+  save();
+  render();
+
+  document.getElementById("name").value = "";
+  document.getElementById("count").value = 1;
+  document.getElementById("expiry").value = "";
+
+  closeModal();
+}
+
+function escapeHtml(text) {
+
+  const div = document.createElement("div");
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+render();
+
+</script>
+
+</body>
+</html>
